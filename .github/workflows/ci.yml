@@ -1,0 +1,41 @@
+name: build and test
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build both languages
+        run: make build
+
+      - name: Java tests (ring, vector clocks, write-ahead log, 3-node cluster)
+        run: make test-java
+
+      - name: C++ tests (codec, ring, client failover)
+        run: make test-cpp
+
+      - name: Cross-language ring parity
+        run: ./scripts/cross_check.sh n1,n2,n3,n4,n5 3 5000
+
+      - name: End-to-end fault injection demo
+        run: ./scripts/demo.sh
+
+      - name: Upload node logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: node-logs
+          path: logs/
